@@ -1,0 +1,77 @@
+@page "/fetchproducts"
+@using System.Text.Json
+@inject HttpClient Http
+
+<h3>Liste de produits</h3>
+
+<ul>
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <li style="color:red">@errorMessage</li>
+    }
+    else if (products is not null)
+    {
+        foreach (var product in products)
+        {
+            <li>
+                @product.Name - @product.Price € (Stock: @product.Stock)
+                @if (product.Category is not null)
+                {
+                    <span> [Catégorie : @product.Category.Name]</span>
+                }
+            </li>
+        }
+    }
+    else
+    {
+        <li>Loading...</li>
+    }
+</ul>
+
+@code {
+    private InventoryProduct[]? products;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var response = await Http.GetAsync("http://localhost:5150/api/productlist");
+            response.EnsureSuccessStatusCode();
+
+            var json = await response.Content.ReadAsStringAsync();
+
+            var options = new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true
+            };
+
+            products = JsonSerializer.Deserialize<InventoryProduct[]>(json, options);
+
+            if (products is null)
+            {
+                errorMessage = "Impossible de lire les données des produits.";
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error: {ex.Message}");
+            errorMessage = "Impossible de charger les produits.";
+        }
+    }
+
+    public class InventoryCategory
+    {
+        public int Id { get; set; }
+        public string? Name { get; set; }
+    }
+
+    public class InventoryProduct
+    {
+        public int Id { get; set; }
+        public string? Name { get; set; }
+        public double Price { get; set; }
+        public int Stock { get; set; }
+        public InventoryCategory? Category { get; set; }
+    }
+}
